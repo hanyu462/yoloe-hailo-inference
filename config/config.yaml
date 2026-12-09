@@ -8,6 +8,8 @@ camera:
   # "" = the Raspberry Pi camera. Otherwise a video file, an image sequence
   # ("dir/image%d.png") or a GStreamer pipeline, for runs without the camera.
   source: ""
+  # A file that ends starts again from its first frame
+  loop: true
 
 inference:
   # Compiled by yoloe-hailo-export

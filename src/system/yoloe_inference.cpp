@@ -36,6 +36,7 @@ bool YoloeInference::start(const std::string& config_path) {
         read_key(c, "height", camera.color_height);
         read_key(c, "fps",    camera.color_fps);
         read_key(c, "source", camera.source);
+        read_key(c, "loop",   camera.loop);
 
         const YAML::Node i = root["inference"];
         read_key(i, "hef_path",         inference.hef_path);

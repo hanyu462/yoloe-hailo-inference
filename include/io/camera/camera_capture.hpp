@@ -25,6 +25,10 @@ struct CameraCaptureConfig {
     // deliver them.
     std::string source;
 
+    // A file that ends starts again from its first frame. false = the capture
+    // stops there and color_frame goes stale. Not used for the camera.
+    bool loop = true;
+
     std::string color_frame_id = "camera_color";
 };
 

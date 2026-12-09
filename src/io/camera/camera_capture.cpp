@@ -69,13 +69,20 @@ void CameraCapture::run() {
     auto next = std::chrono::steady_clock::now();
 
     cv::Mat image;
+    uint64_t frames_since_open = 0;
     while (running_) {
         try {
             if (!capture_->read(image) || image.empty()) {
+                // End of a file: open it again, unless it gave no frame at all.
+                if (paced && config_.loop && frames_since_open > 0 && capture_->open(config_.source)) {
+                    frames_since_open = 0;
+                    continue;
+                }
                 std::cerr << "[CameraCapture] capture stopped: no more frames\n";
                 running_ = false;
                 break;
             }
+            ++frames_since_open;
             const auto now = std::chrono::steady_clock::now();
 
             ColorFrame frame;
