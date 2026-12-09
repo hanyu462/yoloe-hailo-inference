@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(yoloe_hailo_inference CXX)
+project(yoloe_hailo_inference CXX)  # AGPL-3.0, see LICENSE
 
 if(NOT CMAKE_CXX_STANDARD)
     set(CMAKE_CXX_STANDARD 17)  # a newer libtorch may need -DCMAKE_CXX_STANDARD=20

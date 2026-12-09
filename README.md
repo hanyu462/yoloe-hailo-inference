@@ -81,3 +81,14 @@ view:        { window: true }                                    # false = no re
 ```
 
 Type the classes in the text prompt window and press Enter. `q` / `Esc` in the result window or `Ctrl-C` stops.
+## License
+
+[AGPL-3.0](LICENSE). The post-processing follows the model head of [Ultralytics](https://github.com/ultralytics/ultralytics) and [YOLOE](https://github.com/THU-MIG/yoloe), both AGPL-3.0.
+
+| Component | License | Note |
+|---|---|---|
+| YOLOE model files ([Hanyu462/yoloe-hailo](https://huggingface.co/Hanyu462/yoloe-hailo)) | AGPL-3.0 | derived from the Ultralytics checkpoint |
+| MobileCLIP2 text encoder (`mobileclip2_b.ts`) | Apple ML Research Model License | research purposes only, no commercial use; not distributed here |
+| CLIP tokenizer vocabulary | MIT (OpenAI) | not distributed here |
+| HailoRT | MIT | |
+| OpenCV / Qt / libtorch / OpenBLAS / yaml-cpp | Apache-2.0 / LGPL-3.0 / BSD-3-Clause / BSD-3-Clause / MIT | linked, not distributed here |
