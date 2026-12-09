@@ -1,0 +1,45 @@
+# Paths are relative to the working directory: run from the repo root.
+# Every key is optional; the values below are the defaults.
+
+camera:
+  width: 1280
+  height: 720
+  fps: 30
+  # "" = the Raspberry Pi camera. Otherwise a video file, an image sequence
+  # ("dir/image%d.png") or a GStreamer pipeline, for runs without the camera.
+  source: ""
+
+inference:
+  # Compiled by yoloe-hailo-export
+  hef_path: model/hef/yoloe-26s.hef
+  # A frame older than this is skipped instead of inferred
+  max_frame_age_ms: 500
+
+text:
+  # Window to change the classes while running. false = `classes` stay fixed.
+  window: true
+  # Classes at startup, at most max_classes
+  classes: [person]
+  max_classes: 10
+  # MobileCLIP text encoder (TorchScript) and its tokenizer vocabulary
+  encoder_path: model/text/mobileclip2_b.ts
+  merges_path: model/text/clip_bpe_merges.txt
+  # Text adapter of the YOLOE checkpoint, from yoloe-hailo-export
+  adapter_path: model/text/yoloe-26s-text.ts
+  # CPU threads of one text encoder run
+  num_threads: 2
+
+postprocess:
+  # Class head constants, from yoloe-hailo-export
+  head_path: model/hef/yoloe-26s-head.txt
+  # Keep boxes whose best class probability is above this
+  score_threshold: 0.25
+  # NMS: drop a box overlapping a better one of the same class by more than this
+  iou_threshold: 0.7
+  # Mask probability above this = object
+  mask_threshold: 0.5
+  max_detections: 100
+
+view:
+  # Window with the camera image, boxes and masks. q / Esc in it stops the program.
+  window: true

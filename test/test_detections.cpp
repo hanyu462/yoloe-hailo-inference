@@ -22,6 +22,7 @@
 #include "io/camera/camera_capture.hpp"
 #include "io/text/class_names.hpp"
 #include "io/text/text_input.hpp"
+#include "io/view/detection_view.hpp"
 #include "postprocess/detections.hpp"
 #include "postprocess/postprocessor.hpp"
 #include "text/text_encoder.hpp"
@@ -45,53 +46,6 @@ static std::atomic<bool> g_stop{false};
 namespace {
 
 constexpr double kStaleMs = 3000.0;
-
-cv::Scalar class_color(int class_id) {
-    static const cv::Scalar colors[] = {{56, 56, 255}, {151, 157, 255}, {31, 112, 255}, {29, 178, 255},
-                                        {49, 210, 207}, {10, 249, 72}, {23, 204, 146}, {134, 219, 61},
-                                        {52, 147, 26}, {187, 212, 0}, {168, 153, 44}, {255, 194, 0}};
-    return colors[class_id % 12];
-}
-
-// Boxes, labels and masks on a copy of the frame (BGR).
-cv::Mat draw(const yoloe::ColorFrame& frame, const yoloe::Detections& detections) {
-    const std::vector<std::string>& names = detections.class_names;
-    cv::Mat image = cv::Mat(frame.height, frame.width, CV_8UC3,
-                            const_cast<std::uint8_t*>(frame.data.data()), frame.stride_bytes).clone();
-    const yoloe::LetterboxInfo& lb = detections.letterbox;
-    const float stride = static_cast<float>(detections.mask_stride);
-    for (const yoloe::Detection& d : detections.items) {
-        const cv::Scalar color = class_color(d.class_id);
-        if (!d.mask.empty()) {
-            // mask rectangle (prototype pixels) -> rectangle in the frame
-            const float x1 = (d.mask_x * stride - lb.pad_x) / lb.scale;
-            const float y1 = (d.mask_y * stride - lb.pad_y) / lb.scale;
-            const float x2 = ((d.mask_x + d.mask_width) * stride - lb.pad_x) / lb.scale;
-            const float y2 = ((d.mask_y + d.mask_height) * stride - lb.pad_y) / lb.scale;
-            const cv::Rect full(cvRound(x1), cvRound(y1), cvRound(x2 - x1), cvRound(y2 - y1));
-            const cv::Rect visible = full & cv::Rect(0, 0, image.cols, image.rows);
-            if (visible.area() > 0 && full.area() > 0) {
-                const cv::Mat small(d.mask_height, d.mask_width, CV_8UC1, const_cast<std::uint8_t*>(d.mask.data()));
-                cv::Mat big;
-                cv::resize(small, big, full.size(), 0, 0, cv::INTER_LINEAR);
-                const cv::Mat mask = big(visible - full.tl()) > 127;
-                cv::Mat region = image(visible);
-                cv::Mat tinted(region.size(), region.type(), color);
-                cv::addWeighted(region, 0.5, tinted, 0.5, 0.0, tinted);
-                tinted.copyTo(region, mask);
-            }
-        }
-        const cv::Rect box(cv::Point(cvRound(d.x1), cvRound(d.y1)), cv::Point(cvRound(d.x2), cvRound(d.y2)));
-        cv::rectangle(image, box, color, 2);
-        char label[96];
-        std::snprintf(label, sizeof(label), "%s %.2f", names[d.class_id].c_str(), d.score);
-        cv::putText(image, label, cv::Point(box.x, std::max(18, box.y - 6)), cv::FONT_HERSHEY_SIMPLEX, 0.6,
-                    cv::Scalar(0, 0, 0), 3);
-        cv::putText(image, label, cv::Point(box.x, std::max(18, box.y - 6)), cv::FONT_HERSHEY_SIMPLEX, 0.6,
-                    color, 1);
-    }
-    return image;
-}
 
 // Consumer side: buffers are its only inputs.
 void read_detections(const LatestBuffer<yoloe::Detections>& detections,
@@ -126,7 +80,7 @@ void read_detections(const LatestBuffer<yoloe::Detections>& detections,
         if (result && ((show && fresh) || save_now)) {
             // The latest frame, which may be a frame or two newer than the detections.
             if (const auto frame = color_frame.GetData()) {
-                const cv::Mat image = draw(*frame, *result);
+                const cv::Mat image = yoloe::draw_detections(*frame, *result);
                 if (show) cv::imshow("detections", image);
                 if (save_now) {
                     cv::imwrite(save, image);

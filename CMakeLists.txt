@@ -11,6 +11,13 @@ endif()
 
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio highgui)
 find_package(Threads REQUIRED)
+find_package(yaml-cpp QUIET)
+# yaml-cpp 0.8 names its target yaml-cpp::yaml-cpp, older releases yaml-cpp.
+if(TARGET yaml-cpp::yaml-cpp)
+    set(YAML_CPP_TARGET yaml-cpp::yaml-cpp)
+else()
+    set(YAML_CPP_TARGET yaml-cpp)
+endif()
 
 # ─── io/camera ────────────────────────────────────────────────────────────────
 # One class per thread: CameraCapture (Raspberry Pi camera -> color_frame).
@@ -29,6 +36,12 @@ if(Qt5_FOUND)
 else()
     message(STATUS "Qt 5 not found — text_input and its test runner are skipped")
 endif()
+
+# ─── io/view ──────────────────────────────────────────────────────────────────
+# DetectionView (Thread): color_frame + detections -> window.
+add_library(detection_view STATIC src/io/view/detection_view.cpp)
+target_include_directories(detection_view PUBLIC include)
+target_link_libraries(detection_view PUBLIC Threads::Threads ${OpenCV_LIBS})
 
 # ─── text ─────────────────────────────────────────────────────────────────────
 # ClipTokenizer: class name -> token ids (plain C++). TextEncoder (Thread):
@@ -76,6 +89,24 @@ target_link_libraries(postprocess PUBLIC Threads::Threads)  # text_prompt.hpp is
 # compiler vectorize it (reordering float additions is fine here).
 set_source_files_properties(src/postprocess/decoder.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
 
+# ─── yoloe_inference (system facade — the external C++ API) + main ─────────────
+# Starts every thread and wires the buffers, from config/config.yaml. Needs all
+# of: the Hailo device, the text prompt window, the text encoder and yaml-cpp.
+# Target stays `yoloe` (the library target owns the yoloe_inference name);
+# OUTPUT_NAME makes the binary build/yoloe-hailo-inference to match the repo.
+if(HailoRT_FOUND AND Qt5_FOUND AND Torch_FOUND AND yaml-cpp_FOUND)
+    add_library(yoloe_inference STATIC src/system/yoloe_inference.cpp)
+    target_include_directories(yoloe_inference PUBLIC include)
+    target_link_libraries(yoloe_inference PUBLIC
+        camera_capture hailo_inference postprocess text_input text_encoder detection_view ${YAML_CPP_TARGET})
+
+    add_executable(yoloe src/main.cpp)
+    target_link_libraries(yoloe PRIVATE yoloe_inference)
+    set_target_properties(yoloe PROPERTIES OUTPUT_NAME yoloe-hailo-inference)
+else()
+    message(STATUS "HailoRT, Qt 5, libtorch or yaml-cpp not found — the main binary is skipped")
+endif()
+
 # ─── test runners ─────────────────────────────────────────────────────────────
 add_executable(test_camera_capture test/test_camera_capture.cpp)
 target_link_libraries(test_camera_capture PRIVATE camera_capture)
@@ -103,5 +134,5 @@ endif()
 if(HailoRT_FOUND AND Qt5_FOUND AND Torch_FOUND)
     add_executable(test_detections test/test_detections.cpp)
     target_link_libraries(test_detections PRIVATE
-        camera_capture hailo_inference postprocess text_input text_encoder ${OpenCV_LIBS})
+        camera_capture hailo_inference postprocess text_input text_encoder detection_view)
 endif()

@@ -15,3 +15,12 @@ The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hai
 | libtorch + `libtorch-dev` | 2.6 | text encoder on the CPU (MobileCLIP, text adapter) |
 | OpenBLAS + `libopenblas0` | 0.3.29 | makes the text encoder about 4.5x faster than the reference BLAS |
 | HailoRT | 4.23.0 | runs the `.hef` on the Hailo device |
+| yaml-cpp + `libyaml-cpp-dev` | 0.8 | `config/config.yaml` |
+
+## Usage
+
+```bash
+cmake -S . -B build && cmake --build build -j
+./build/yoloe-hailo-inference                 # config/config.yaml
+./build/yoloe-hailo-inference my.yaml
+```
