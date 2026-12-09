@@ -13,4 +13,5 @@ The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hai
 | GStreamer + `gstreamer1.0-libcamera` | 1.26 | Raspberry Pi camera source (`libcamerasrc`) |
 | Qt + `qtbase5-dev` | 5.15 | text prompt window (`Widgets`) |
 | libtorch + `libtorch-dev` | 2.6 | text encoder on the CPU (MobileCLIP, text adapter) |
+| OpenBLAS + `libopenblas0` | 0.3.29 | makes the text encoder about 4.5x faster than the reference BLAS |
 | HailoRT | 4.23.0 | runs the `.hef` on the Hailo device |
