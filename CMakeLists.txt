@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(OpenCV REQUIRED COMPONENTS core videoio highgui)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc videoio highgui)
 find_package(Threads REQUIRED)
 
 # ─── io/camera ────────────────────────────────────────────────────────────────
@@ -16,9 +16,31 @@ add_library(camera_capture STATIC src/io/camera/camera_capture.cpp)
 target_include_directories(camera_capture PUBLIC include)
 target_link_libraries(camera_capture PUBLIC Threads::Threads PRIVATE ${OpenCV_LIBS})
 
+# ─── inference ────────────────────────────────────────────────────────────────
+# letterbox: color_frame -> model input. HailoInference (Thread): color_frame ->
+# HEF on the Hailo device -> output. The Hailo part is built only where HailoRT
+# is installed (the device), so the rest still builds on a workstation.
+add_library(letterbox STATIC src/inference/letterbox.cpp)
+target_include_directories(letterbox PUBLIC include)
+target_link_libraries(letterbox PRIVATE ${OpenCV_LIBS})
+
+find_package(HailoRT QUIET)
+if(HailoRT_FOUND)
+    add_library(hailo_inference STATIC src/inference/hailo_inference.cpp)
+    target_include_directories(hailo_inference PUBLIC include)
+    target_link_libraries(hailo_inference PUBLIC letterbox Threads::Threads PRIVATE HailoRT::libhailort)
+else()
+    message(STATUS "HailoRT not found — hailo_inference and its test runner are skipped")
+endif()
+
 # ─── test runners ─────────────────────────────────────────────────────────────
 add_executable(test_camera_capture test/test_camera_capture.cpp)
 target_link_libraries(test_camera_capture PRIVATE camera_capture)
 
 add_executable(test_camera_view test/test_camera_view.cpp)
 target_link_libraries(test_camera_view PRIVATE camera_capture ${OpenCV_LIBS})
+
+if(HailoRT_FOUND)
+    add_executable(test_hailo_inference test/test_hailo_inference.cpp)
+    target_link_libraries(test_hailo_inference PRIVATE camera_capture hailo_inference)
+endif()

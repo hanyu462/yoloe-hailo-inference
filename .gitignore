@@ -69,3 +69,11 @@ Testing/
 
 # build output
 build/
+
+# logs written by HailoRT / GStreamer tools, local notes
+*.log
+log.txt
+gstshark_*/
+
+# model files (downloaded, not tracked)
+model/
