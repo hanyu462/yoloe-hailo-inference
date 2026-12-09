@@ -3,6 +3,12 @@
 YOLOE (text prompt, segmentation) on a Hailo-8 / Hailo-8L with a Raspberry Pi camera, in C++.
 The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hailo-export).
 
+## Demo
+
+https://github.com/user-attachments/assets/873c17a6-293f-4d47-9c4a-ba6d56ede195
+
+Played at 1.15x. Sample video: [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0).
+
 ## Dependencies
 
 | Component | Version | Role |
