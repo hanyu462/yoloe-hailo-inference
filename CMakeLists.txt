@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(OpenCV REQUIRED COMPONENTS core videoio)
+find_package(OpenCV REQUIRED COMPONENTS core videoio highgui)
 find_package(Threads REQUIRED)
 
 # ─── io/camera ────────────────────────────────────────────────────────────────
@@ -19,3 +19,6 @@ target_link_libraries(camera_capture PUBLIC Threads::Threads PRIVATE ${OpenCV_LI
 # ─── test runners ─────────────────────────────────────────────────────────────
 add_executable(test_camera_capture test/test_camera_capture.cpp)
 target_link_libraries(test_camera_capture PRIVATE camera_capture)
+
+add_executable(test_camera_view test/test_camera_view.cpp)
+target_link_libraries(test_camera_view PRIVATE camera_capture ${OpenCV_LIBS})
