@@ -16,6 +16,12 @@ add_library(camera_capture STATIC src/io/camera/camera_capture.cpp)
 target_include_directories(camera_capture PUBLIC include)
 target_link_libraries(camera_capture PUBLIC Threads::Threads PRIVATE ${OpenCV_LIBS})
 
+# ─── io/text ──────────────────────────────────────────────────────────────────
+# TextInput (Thread): a window to type the classes to detect -> class_names.
+add_library(text_input STATIC src/io/text/text_input.cpp)
+target_include_directories(text_input PUBLIC include)
+target_link_libraries(text_input PUBLIC Threads::Threads PRIVATE ${OpenCV_LIBS})
+
 # ─── inference ────────────────────────────────────────────────────────────────
 # letterbox: color_frame -> model input. HailoInference (Thread): color_frame ->
 # HEF on the Hailo device -> output. The Hailo part is built only where HailoRT
@@ -52,6 +58,9 @@ target_link_libraries(test_camera_capture PRIVATE camera_capture)
 
 add_executable(test_camera_view test/test_camera_view.cpp)
 target_link_libraries(test_camera_view PRIVATE camera_capture ${OpenCV_LIBS})
+
+add_executable(test_text_input test/test_text_input.cpp)
+target_link_libraries(test_text_input PRIVATE text_input)
 
 if(HailoRT_FOUND)
     add_executable(test_hailo_inference test/test_hailo_inference.cpp)
