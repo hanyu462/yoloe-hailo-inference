@@ -1,26 +1,83 @@
 # yoloe-hailo-inference
 
-YOLOE inference on a Hailo-8 / Hailo-8L with a Raspberry Pi camera, in C++.
+YOLOE (text prompt, segmentation) on a Hailo-8 / Hailo-8L with a Raspberry Pi camera, in C++.
 The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hailo-export).
 
 ## Dependencies
 
 | Component | Version | Role |
 |---|---|---|
-| C++ compiler | C++17 (GCC 11.4) | build |
+| C++ compiler | C++17 (GCC 14) | build |
 | CMake | 3.18+ | build |
-| OpenCV | 4.5.4+ | camera capture (`core`, `videoio`), viewer (`highgui`) |
+| HailoRT | 4.23.0 | runs the `.hef` on the Hailo device |
+| OpenCV | 4.10 | camera capture (`videoio`), letterbox (`imgproc`), result window (`highgui`) |
 | GStreamer + `gstreamer1.0-libcamera` | 1.26 | Raspberry Pi camera source (`libcamerasrc`) |
 | Qt + `qtbase5-dev` | 5.15 | text prompt window (`Widgets`) |
 | libtorch + `libtorch-dev` | 2.6 | text encoder on the CPU (MobileCLIP, text adapter) |
 | OpenBLAS + `libopenblas0` | 0.3.29 | makes the text encoder about 4.5x faster than the reference BLAS |
-| HailoRT | 4.23.0 | runs the `.hef` on the Hailo device |
 | yaml-cpp + `libyaml-cpp-dev` | 0.8 | `config/config.yaml` |
 
-## Usage
+## Installation
+
+#### 1. Clone Repository
+
+```bash
+git clone https://github.com/hanyu462/yoloe-hailo-inference.git
+cd yoloe-hailo-inference
+```
+
+All following steps run from the repository root.
+
+#### 2. Install the packages
+
+```bash
+sudo apt install hailo-all libopencv-dev gstreamer1.0-libcamera \
+    qtbase5-dev libtorch-dev libopenblas0 libyaml-cpp-dev
+```
+
+#### 3. Model files
+
+```bash
+hf download Hanyu462/yoloe-hailo --local-dir model --include "*/*"
+wget -P model/text https://github.com/ultralytics/assets/releases/download/v8.4.0/mobileclip2_b.ts
+curl -sL https://github.com/openai/CLIP/raw/main/clip/bpe_simple_vocab_16e6.txt.gz \
+    | gunzip | sed -n '2,48895p' > model/text/clip_bpe_merges.txt
+```
+
+```
+model/hef/yoloe-26s.hef            # backbone, neck, head branches (Hailo-8)
+model/hef/yoloe-26s-head.txt       # class head constants
+model/text/yoloe-26s-text.ts       # text adapter
+model/text/mobileclip2_b.ts        # MobileCLIP text encoder
+model/text/clip_bpe_merges.txt     # tokenizer vocabulary
+```
+
+`hf` is the Hugging Face CLI: `pip install huggingface_hub`.
+
+#### 4. Build
 
 ```bash
 cmake -S . -B build && cmake --build build -j
+```
+
+## Usage
+
+#### Configuration
+
+`config/config.yaml`; every key is optional.
+
+```yaml
+camera:      { width: 1280, height: 720, fps: 30, source: "" }   # source: video file instead of the camera
+text:        { window: true, classes: [person] }                 # window: false = fixed classes
+postprocess: { score_threshold: 0.25 }
+view:        { window: true }                                    # false = no result window
+```
+
+#### Run
+
+```bash
 ./build/yoloe-hailo-inference                 # config/config.yaml
 ./build/yoloe-hailo-inference my.yaml
 ```
+
+Type the classes in the text prompt window and press Enter. `q` / `Esc` in the result window or `Ctrl-C` stops.
