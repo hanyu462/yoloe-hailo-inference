@@ -19,6 +19,7 @@ bool load_head_constants(const std::string& path, HeadConstants* out) {
 }
 
 bool load_text_prompt(const std::string& classes_path, const std::string& cls_pe_path, TextPrompt* out) {
+    out->sequence = 0;
     out->names.clear();
     std::ifstream classes(classes_path);
     for (std::string line; std::getline(classes, line);) {

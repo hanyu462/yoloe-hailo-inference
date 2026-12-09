@@ -3,6 +3,7 @@
 #include "inference/letterbox.hpp"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace yoloe {
@@ -33,6 +34,9 @@ struct Detections {
     double preprocess_ms  = 0.0;  // letterbox
     double infer_ms       = 0.0;  // HEF on the Hailo device
     double postprocess_ms = 0.0;  // everything below the HEF, on the CPU
+
+    // The text prompt these were computed with; index = Detection::class_id.
+    std::vector<std::string> class_names;
 
     std::vector<Detection> items;  // sorted by score, highest first
 };

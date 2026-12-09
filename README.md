@@ -12,4 +12,5 @@ The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hai
 | OpenCV | 4.5.4+ | camera capture (`core`, `videoio`), viewer (`highgui`) |
 | GStreamer + `gstreamer1.0-libcamera` | 1.26 | Raspberry Pi camera source (`libcamerasrc`) |
 | Qt + `qtbase5-dev` | 5.15 | text prompt window (`Widgets`) |
+| libtorch + `libtorch-dev` | 2.6 | text encoder on the CPU (MobileCLIP, text adapter) |
 | HailoRT | 4.23.0 | runs the `.hef` on the Hailo device |

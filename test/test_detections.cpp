@@ -1,9 +1,13 @@
 // Runs the whole pipeline as a standalone process:
 //   CameraCapture -> HailoInference -> Postprocessor
+//   TextInput -> TextEncoder  ----------^   (the classes to detect)
 // The reader below only reads the `detections` buffer (and `color_frame`, to
 // draw on). Once a second it prints the rates, the time per stage and the
 // detections of the latest frame.
-//   ./build/test_detections [--show] [--save out.jpg] [--source SRC] [--hef HEF] [--score T]
+//   ./build/test_detections [--classes "a,b"] [--window] [--show] [--save out.jpg]
+//                           [--source SRC] [--hef HEF] [--score T]
+//     --classes  class names, separated by commas (default: person)
+//     --window   open the text prompt window to change the classes while running
 //     --show     draw boxes and masks in a window (needs a display)
 //     --save     write one annotated frame to this file after ~2 s, then keep running
 //     --source   empty or "rpi" = Raspberry Pi camera; else a video file,
@@ -16,8 +20,11 @@
 #include "common/latest_buffer.hpp"
 #include "inference/hailo_inference.hpp"
 #include "io/camera/camera_capture.hpp"
+#include "io/text/class_names.hpp"
+#include "io/text/text_input.hpp"
 #include "postprocess/detections.hpp"
 #include "postprocess/postprocessor.hpp"
+#include "text/text_encoder.hpp"
 
 #include <opencv2/core.hpp>
 #include <opencv2/highgui.hpp>
@@ -47,8 +54,8 @@ cv::Scalar class_color(int class_id) {
 }
 
 // Boxes, labels and masks on a copy of the frame (BGR).
-cv::Mat draw(const yoloe::ColorFrame& frame, const yoloe::Detections& detections,
-             const std::vector<std::string>& names) {
+cv::Mat draw(const yoloe::ColorFrame& frame, const yoloe::Detections& detections) {
+    const std::vector<std::string>& names = detections.class_names;
     cv::Mat image = cv::Mat(frame.height, frame.width, CV_8UC3,
                             const_cast<std::uint8_t*>(frame.data.data()), frame.stride_bytes).clone();
     const yoloe::LetterboxInfo& lb = detections.letterbox;
@@ -88,8 +95,7 @@ cv::Mat draw(const yoloe::ColorFrame& frame, const yoloe::Detections& detections
 
 // Consumer side: buffers are its only inputs.
 void read_detections(const LatestBuffer<yoloe::Detections>& detections,
-                     const LatestBuffer<yoloe::ColorFrame>& color_frame,
-                     const std::vector<std::string>& names, bool show, std::string save) {
+                     const LatestBuffer<yoloe::ColorFrame>& color_frame, bool show, std::string save) {
     uint64_t last_sequence = 0, read = 0, first_in_window = 0;
     bool has_read = false;
     double infer_ms = 0.0, postprocess_ms = 0.0, latency_ms = 0.0;
@@ -120,7 +126,7 @@ void read_detections(const LatestBuffer<yoloe::Detections>& detections,
         if (result && ((show && fresh) || save_now)) {
             // The latest frame, which may be a frame or two newer than the detections.
             if (const auto frame = color_frame.GetData()) {
-                const cv::Mat image = draw(*frame, *result, names);
+                const cv::Mat image = draw(*frame, *result);
                 if (show) cv::imshow("detections", image);
                 if (save_now) {
                     cv::imwrite(save, image);
@@ -144,7 +150,7 @@ void read_detections(const LatestBuffer<yoloe::Detections>& detections,
                         postprocess_ms / read, latency_ms / read, result->items.size());
             for (size_t i = 0; i < result->items.size() && i < 6; ++i) {
                 const yoloe::Detection& d = result->items[i];
-                std::printf(" %s %.2f [%.0f %.0f %.0f %.0f]", names[d.class_id].c_str(), d.score,
+                std::printf(" %s %.2f [%.0f %.0f %.0f %.0f]", result->class_names[d.class_id].c_str(), d.score,
                             d.x1, d.y1, d.x2, d.y2);
             }
             std::printf("\n");
@@ -163,24 +169,59 @@ int main(int argc, char** argv) {
     yoloe::CameraCaptureConfig camera_config;
     yoloe::HailoInferenceConfig inference_config;
     yoloe::PostprocessorConfig postprocess_config;
-    bool show = false;
+    bool show = false, window = false;
     std::string save;
+    std::vector<std::string> classes = {"person"};
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const bool has_value = i + 1 < argc;
         if (arg == "--show") show = true;
+        else if (arg == "--window") window = true;
+        else if (arg == "--classes" && has_value) {
+            classes.clear();
+            std::string list = argv[++i];
+            for (size_t begin = 0; begin <= list.size();) {
+                size_t end = list.find(',', begin);
+                if (end == std::string::npos) end = list.size();
+                classes.push_back(list.substr(begin, end - begin));
+                begin = end + 1;
+            }
+        }
         else if (arg == "--save" && has_value) save = argv[++i];
         else if (arg == "--source" && has_value) { camera_config.source = argv[++i]; if (camera_config.source == "rpi") camera_config.source.clear(); }
         else if (arg == "--hef" && has_value) inference_config.hef_path = argv[++i];
         else if (arg == "--score" && has_value) postprocess_config.decoder.score_threshold = std::strtof(argv[++i], nullptr);
         else {
-            std::fprintf(stderr, "usage: %s [--show] [--save out.jpg] [--source SRC] [--hef HEF] [--score T]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--classes \"a,b\"] [--window] [--show] [--save out.jpg] "
+                                 "[--source SRC] [--hef HEF] [--score T]\n", argv[0]);
             return 1;
         }
     }
 
     std::signal(SIGINT,  [](int) { g_stop = true; });
     std::signal(SIGTERM, [](int) { g_stop = true; });
+
+    // The classes to detect: from the window, or fixed.
+    yoloe::TextInput input;
+    LatestBuffer<yoloe::ClassNames> fixed_names;  // stands in for the window
+    yoloe::TextInputConfig input_config;
+    std::string error;
+    if (!yoloe::clean_class_names(classes, input_config.max_classes, &input_config.initial_names, &error)) {
+        std::fprintf(stderr, "--classes: %s\n", error.c_str());
+        return 1;
+    }
+    if (window) {
+        if (!input.start(input_config)) return 1;
+    } else {
+        yoloe::ClassNames names;
+        names.names = input_config.initial_names;
+        fixed_names.SetData(std::move(names));
+    }
+    yoloe::TextEncoder encoder;
+    if (!encoder.start(yoloe::TextEncoderConfig(), window ? input.class_names : fixed_names)) {
+        input.stop();
+        return 1;
+    }
 
     yoloe::CameraCapture capture;
     yoloe::HailoInference inference;
@@ -190,17 +231,19 @@ int main(int argc, char** argv) {
         capture.stop();
         return 1;
     }
-    if (!postprocessor.start(postprocess_config, inference.hef_output)) {
+    if (!postprocessor.start(postprocess_config, inference.hef_output, encoder.text_prompt)) {
         inference.stop();
         capture.stop();
         return 1;
     }
 
-    read_detections(postprocessor.detections, capture.color_frame, postprocessor.class_names(), show, save);
+    read_detections(postprocessor.detections, capture.color_frame, show, save);
 
     // Tear down downstream-first.
     postprocessor.stop();
     inference.stop();
     capture.stop();
+    encoder.stop();
+    input.stop();
     return 0;
 }

@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(yoloe_hailo_inference CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)  # a newer libtorch may need -DCMAKE_CXX_STANDARD=20
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -26,6 +28,22 @@ if(Qt5_FOUND)
     target_link_libraries(text_input PUBLIC Threads::Threads PRIVATE Qt5::Widgets)
 else()
     message(STATUS "Qt 5 not found — text_input and its test runner are skipped")
+endif()
+
+# ─── text ─────────────────────────────────────────────────────────────────────
+# ClipTokenizer: class name -> token ids (plain C++). TextEncoder (Thread):
+# class_names -> MobileCLIP text encoder + text adapter -> text_prompt, on the
+# CPU with libtorch. Built only where libtorch is installed (libtorch-dev).
+add_library(clip_tokenizer STATIC src/text/clip_tokenizer.cpp)
+target_include_directories(clip_tokenizer PUBLIC include)
+
+find_package(Torch QUIET)
+if(Torch_FOUND)
+    add_library(text_encoder STATIC src/text/text_encoder.cpp)
+    target_include_directories(text_encoder PUBLIC include)
+    target_link_libraries(text_encoder PUBLIC Threads::Threads PRIVATE clip_tokenizer ${TORCH_LIBRARIES})
+else()
+    message(STATUS "libtorch not found — text_encoder and its test runner are skipped")
 endif()
 
 # ─── inference ────────────────────────────────────────────────────────────────
@@ -53,7 +71,7 @@ add_library(postprocess STATIC
     src/postprocess/decoder.cpp
     src/postprocess/postprocessor.cpp)
 target_include_directories(postprocess PUBLIC include)
-target_link_libraries(postprocess PUBLIC Threads::Threads)
+target_link_libraries(postprocess PUBLIC Threads::Threads)  # text_prompt.hpp is header-only
 # The class scores are one long dot product per cell and class: let the
 # compiler vectorize it (reordering float additions is fine here).
 set_source_files_properties(src/postprocess/decoder.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
@@ -70,10 +88,20 @@ if(Qt5_FOUND)
     target_link_libraries(test_text_input PRIVATE text_input)
 endif()
 
+if(Qt5_FOUND AND Torch_FOUND)
+    add_executable(test_text_encoder test/test_text_encoder.cpp)
+    target_link_libraries(test_text_encoder PRIVATE text_input text_encoder)
+endif()
+
 if(HailoRT_FOUND)
     add_executable(test_hailo_inference test/test_hailo_inference.cpp)
     target_link_libraries(test_hailo_inference PRIVATE camera_capture hailo_inference)
 
+endif()
+
+# The whole pipeline needs all three: the Hailo device, the text prompt window and the text encoder.
+if(HailoRT_FOUND AND Qt5_FOUND AND Torch_FOUND)
     add_executable(test_detections test/test_detections.cpp)
-    target_link_libraries(test_detections PRIVATE camera_capture hailo_inference postprocess ${OpenCV_LIBS})
+    target_link_libraries(test_detections PRIVATE
+        camera_capture hailo_inference postprocess text_input text_encoder ${OpenCV_LIBS})
 endif()
