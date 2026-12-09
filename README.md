@@ -10,4 +10,4 @@ The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hai
 | C++ compiler | C++17 (GCC 11.4) | build |
 | CMake | 3.18+ | build |
 | OpenCV | 4.5.4 | camera capture (`core`, `videoio`) |
-| GStreamer + `libcamerasrc` | 1.x | Raspberry Pi camera source |
+| GStreamer + `gstreamer1.0-libcamera` | 1.26 | Raspberry Pi camera source (`libcamerasrc`) |

@@ -10,10 +10,12 @@
 namespace yoloe {
 
 std::string rpi_camera_pipeline(const CameraCaptureConfig& config) {
-    return "libcamerasrc ! video/x-raw,width=" + std::to_string(config.color_width) +
+    // The format must be named: without it libcamerasrc configures a raw
+    // Bayer stream and the pipeline fails with "Internal data stream error".
+    // BGR comes straight from the ISP, so no videoconvert is needed.
+    return "libcamerasrc ! video/x-raw,format=BGR,width=" + std::to_string(config.color_width) +
            ",height=" + std::to_string(config.color_height) +
            ",framerate=" + std::to_string(config.color_fps) + "/1"
-           " ! videoconvert ! video/x-raw,format=BGR"
            " ! appsink drop=true max-buffers=1";
 }
 
@@ -25,6 +27,8 @@ bool CameraCapture::start(const CameraCaptureConfig& config) {
     stop();  // join a worker that ended on its own
     config_ = config;
 
+    std::cout << "[CameraCapture] opening "
+              << (config_.source.empty() ? "the Raspberry Pi camera" : config_.source) << "\n";
     capture_.reset(new cv::VideoCapture());
     try {
         if (config_.source.empty())
@@ -37,7 +41,7 @@ bool CameraCapture::start(const CameraCaptureConfig& config) {
     if (!capture_->isOpened()) {
         std::cerr << "[CameraCapture] cannot open "
                   << (config_.source.empty() ? "the Raspberry Pi camera" : config_.source)
-                  << "\n  Check the camera cable and that GStreamer has libcamerasrc.\n";
+                  << "\n  Check the camera cable and that gstreamer1.0-libcamera is installed.\n";
         capture_.reset();
         return false;
     }
