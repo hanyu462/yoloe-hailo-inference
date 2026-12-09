@@ -93,6 +93,11 @@ void TextEncoder::stop() {
 }
 
 void TextEncoder::run() {
+    // Both settings are per thread, so they are made here, in the worker.
+    // Run the TorchScript graphs as they are: with the optimizing executor the
+    // second run of the text encoder re-specializes the graph, which takes
+    // minutes on the Raspberry Pi and looks like a hang.
+    torch::jit::setGraphExecutorOptimize(false);
     const torch::InferenceMode no_grad;
     bool has_encoded = false;
     uint64_t last_sequence = 0;
