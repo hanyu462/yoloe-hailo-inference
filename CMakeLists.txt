@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(OpenCV REQUIRED COMPONENTS core imgproc videoio highgui)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio highgui)
 find_package(Threads REQUIRED)
 
 # ─── io/camera ────────────────────────────────────────────────────────────────
@@ -33,6 +33,19 @@ else()
     message(STATUS "HailoRT not found — hailo_inference and its test runner are skipped")
 endif()
 
+# ─── postprocess ──────────────────────────────────────────────────────────────
+# Decoder: the part of the model below the HEF + NMS + masks, plain CPU code
+# with no device dependency. Postprocessor (Thread): hef_output -> detections.
+add_library(postprocess STATIC
+    src/postprocess/text_prompt.cpp
+    src/postprocess/decoder.cpp
+    src/postprocess/postprocessor.cpp)
+target_include_directories(postprocess PUBLIC include)
+target_link_libraries(postprocess PUBLIC Threads::Threads)
+# The class scores are one long dot product per cell and class: let the
+# compiler vectorize it (reordering float additions is fine here).
+set_source_files_properties(src/postprocess/decoder.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
+
 # ─── test runners ─────────────────────────────────────────────────────────────
 add_executable(test_camera_capture test/test_camera_capture.cpp)
 target_link_libraries(test_camera_capture PRIVATE camera_capture)
@@ -43,4 +56,7 @@ target_link_libraries(test_camera_view PRIVATE camera_capture ${OpenCV_LIBS})
 if(HailoRT_FOUND)
     add_executable(test_hailo_inference test/test_hailo_inference.cpp)
     target_link_libraries(test_hailo_inference PRIVATE camera_capture hailo_inference)
+
+    add_executable(test_detections test/test_detections.cpp)
+    target_link_libraries(test_detections PRIVATE camera_capture hailo_inference postprocess ${OpenCV_LIBS})
 endif()
