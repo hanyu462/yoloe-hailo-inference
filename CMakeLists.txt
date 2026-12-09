@@ -17,10 +17,16 @@ target_include_directories(camera_capture PUBLIC include)
 target_link_libraries(camera_capture PUBLIC Threads::Threads PRIVATE ${OpenCV_LIBS})
 
 # ─── io/text ──────────────────────────────────────────────────────────────────
-# TextInput (Thread): a window to type the classes to detect -> class_names.
-add_library(text_input STATIC src/io/text/text_input.cpp)
-target_include_directories(text_input PUBLIC include)
-target_link_libraries(text_input PUBLIC Threads::Threads PRIVATE ${OpenCV_LIBS})
+# TextInput (Thread): a Qt window to type the classes to detect -> class_names.
+# Built only where the Qt 5 development files are installed (qtbase5-dev).
+find_package(Qt5 QUIET COMPONENTS Widgets)
+if(Qt5_FOUND)
+    add_library(text_input STATIC src/io/text/text_input.cpp)
+    target_include_directories(text_input PUBLIC include)
+    target_link_libraries(text_input PUBLIC Threads::Threads PRIVATE Qt5::Widgets)
+else()
+    message(STATUS "Qt 5 not found — text_input and its test runner are skipped")
+endif()
 
 # ─── inference ────────────────────────────────────────────────────────────────
 # letterbox: color_frame -> model input. HailoInference (Thread): color_frame ->
@@ -59,8 +65,10 @@ target_link_libraries(test_camera_capture PRIVATE camera_capture)
 add_executable(test_camera_view test/test_camera_view.cpp)
 target_link_libraries(test_camera_view PRIVATE camera_capture ${OpenCV_LIBS})
 
-add_executable(test_text_input test/test_text_input.cpp)
-target_link_libraries(test_text_input PRIVATE text_input)
+if(Qt5_FOUND)
+    add_executable(test_text_input test/test_text_input.cpp)
+    target_link_libraries(test_text_input PRIVATE text_input)
+endif()
 
 if(HailoRT_FOUND)
     add_executable(test_hailo_inference test/test_hailo_inference.cpp)

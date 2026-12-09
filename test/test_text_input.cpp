@@ -4,7 +4,7 @@
 //   ./build/test_text_input [name ...]
 //     name   initial class names (default: person)
 // Needs a display (run it on the Pi's desktop, or over `ssh -X`).
-// Ctrl-C to stop.
+// Ctrl-C to stop (closing the window leaves the last applied names in the buffer).
 
 #include "common/latest_buffer.hpp"
 #include "io/text/class_names.hpp"
