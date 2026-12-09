@@ -38,7 +38,9 @@ sudo apt install hailo-all libopencv-dev gstreamer1.0-libcamera \
 #### 3. Model files
 
 ```bash
-hf download Hanyu462/yoloe-hailo --local-dir model --include "*/*"
+HF=https://huggingface.co/Hanyu462/yoloe-hailo/resolve/main
+wget -P model/hef $HF/hef/yoloe-26s.hef $HF/hef/yoloe-26s-head.txt
+wget -P model/text $HF/text/yoloe-26s-text.ts
 wget -P model/text https://github.com/ultralytics/assets/releases/download/v8.4.0/mobileclip2_b.ts
 curl -sL https://github.com/openai/CLIP/raw/main/clip/bpe_simple_vocab_16e6.txt.gz \
     | gunzip | sed -n '2,48895p' > model/text/clip_bpe_merges.txt
@@ -51,8 +53,6 @@ model/text/yoloe-26s-text.ts       # text adapter
 model/text/mobileclip2_b.ts        # MobileCLIP text encoder
 model/text/clip_bpe_merges.txt     # tokenizer vocabulary
 ```
-
-`hf` is the Hugging Face CLI: `pip install huggingface_hub`.
 
 #### 4. Build
 
