@@ -5,7 +5,7 @@ The `.hef` comes from [yoloe-hailo-export](https://github.com/hanyu462/yoloe-hai
 
 ## Demo
 
-https://github.com/user-attachments/assets/873c17a6-293f-4d47-9c4a-ba6d56ede195
+https://github.com/user-attachments/assets/98a2f7c0-f01b-4ff4-ba4a-8acb9559dec0
 
 Played at 1.15x. Sample video: [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0).
 
